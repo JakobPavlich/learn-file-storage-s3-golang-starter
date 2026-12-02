@@ -1,10 +1,12 @@
 package main
 
 import (
-	"encoding/base64"
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 
 	"github.com/bootdotdev/learn-file-storage-s3-golang-starter/internal/auth"
 	"github.com/google/uuid"
@@ -62,9 +64,24 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 	imageThumbnail.data = imageData
 	imageThumbnail.mediaType = mediaType
 
-	encodedData := base64.StdEncoding.EncodeToString(imageData)
-	dataURL := fmt.Sprintf("data:%s;base64,%s", mediaType, encodedData)
-	video.ThumbnailURL = &dataURL
+	// encodedData := base64.StdEncoding.EncodeToString(imageData)
+	// dataURL := fmt.Sprintf("data:%s;base64,%s", mediaType, encodedData)
+	// video.ThumbnailURL = &dataURL
+	extension := mediaType[6:]
+	path := filepath.Join(cfg.assetsRoot, (videoIDString + "." + extension))
+	osFile, err := os.Create(path)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error creating thumbnail file on file system", err)
+		return
+	}
+	reader := bytes.NewReader(imageData)
+	_, err = io.Copy(osFile, reader)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error copying contents", err)
+		return
+	}
+	url := fmt.Sprintf("http://localhost:8091/assets/%s.%s", videoID, extension)
+	video.ThumbnailURL = &url
 	err = cfg.db.UpdateVideo(video)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "error updating video", err)
