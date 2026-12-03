@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -79,7 +81,14 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 	// dataURL := fmt.Sprintf("data:%s;base64,%s", mediaType, encodedData)
 	// video.ThumbnailURL = &dataURL
 	extension := mediaType[6:]
-	path := filepath.Join(cfg.assetsRoot, (videoIDString + "." + extension))
+	b := make([]byte, 32)
+	_, err = rand.Read(b)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error reand.Read", err)
+		return
+	}
+	videoName := base64.RawURLEncoding.EncodeToString(b)
+	path := filepath.Join(cfg.assetsRoot, (videoName + "." + extension))
 	osFile, err := os.Create(path)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "error creating thumbnail file on file system", err)
@@ -91,7 +100,7 @@ func (cfg *apiConfig) handlerUploadThumbnail(w http.ResponseWriter, r *http.Requ
 		respondWithError(w, http.StatusInternalServerError, "error copying contents", err)
 		return
 	}
-	url := fmt.Sprintf("http://localhost:8091/assets/%s.%s", videoID, extension)
+	url := fmt.Sprintf("http://localhost:8091/assets/%s.%s", videoName, extension)
 	video.ThumbnailURL = &url
 	err = cfg.db.UpdateVideo(video)
 	if err != nil {
