@@ -19,7 +19,7 @@ import (
 
 func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request) {
 	const maxMemory = 1 << 30
-	http.MaxBytesReader(w, r.Body, maxMemory)
+	r.Body = http.MaxBytesReader(w, r.Body, maxMemory)
 	videoIDString := r.PathValue("videoID")
 	videoID, err := uuid.Parse(videoIDString)
 	if err != nil {
@@ -65,9 +65,9 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer os.Remove("tubely-upload.mp4")
+	defer os.Remove(tempFile.Name())
 	defer tempFile.Close()
-	_, err = io.Copy(tempFile, r.Body)
+	_, err = io.Copy(tempFile, file)
 	if err != nil {
 		respondWithError(w, http.StatusInternalServerError, "error copying contents", err)
 		return
@@ -82,11 +82,24 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		respondWithError(w, http.StatusInternalServerError, "error reand.Read", err)
 		return
 	}
-	videoName := base64.RawURLEncoding.EncodeToString(b) + ".mp4"
+	aspectRatio, err := getVideoAspectRatio(tempFile.Name())
+	fmt.Println(aspectRatio)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error getting aspect ratio", err)
+		return
+	}
+	prefix := "other"
+	if aspectRatio == "16:9" {
+		prefix = "landscape"
+	}
+	if aspectRatio == "9:16" {
+		prefix = "portrait"
+	}
+	videoName := prefix + "/" + base64.RawURLEncoding.EncodeToString(b) + ".mp4"
 	var params s3.PutObjectInput
 	params.Bucket = &cfg.s3Bucket
 	params.Key = &videoName
-	params.Body = file
+	params.Body = tempFile
 	params.ContentType = &mediaType
 	_, err = cfg.s3Client.PutObject(context.Background(), &params)
 	if err != nil {
