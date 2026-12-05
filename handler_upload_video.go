@@ -96,10 +96,25 @@ func (cfg *apiConfig) handlerUploadVideo(w http.ResponseWriter, r *http.Request)
 		prefix = "portrait"
 	}
 	videoName := prefix + "/" + base64.RawURLEncoding.EncodeToString(b) + ".mp4"
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error setting fast start", err)
+		return
+	}
+	videoPath, err := processVideoForFastStart(tempFile.Name())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error setting fast start", err)
+	}
+	processedFile, err := os.Open(videoPath)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "error opening processed file from outpfilepath", err)
+		return
+	}
+	defer os.Remove(processedFile.Name())
+	defer processedFile.Close()
 	var params s3.PutObjectInput
 	params.Bucket = &cfg.s3Bucket
 	params.Key = &videoName
-	params.Body = tempFile
+	params.Body = processedFile
 	params.ContentType = &mediaType
 	_, err = cfg.s3Client.PutObject(context.Background(), &params)
 	if err != nil {
