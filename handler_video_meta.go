@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"log"
 	"net/http"
 
 	"github.com/bootdotdev/learn-file-storage-s3-golang-starter/internal/auth"
@@ -110,10 +109,10 @@ func (cfg *apiConfig) handlerVideoGet(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnauthorized)
 		return
 	}
-	video, err = cfg.dbVideoToSignedVideo(video)
-	if err != nil {
-		log.Fatal(err)
-	}
+	// video, err = cfg.dbVideoToSignedVideo(video)
+	// if err != nil {
+	// 	log.Fatal(err)
+	// }
 
 	respondWithJSON(w, http.StatusOK, video)
 }
@@ -135,14 +134,14 @@ func (cfg *apiConfig) handlerVideosRetrieve(w http.ResponseWriter, r *http.Reque
 		respondWithError(w, http.StatusInternalServerError, "Couldn't retrieve videos", err)
 		return
 	}
-	for id, video := range videos {
-		video, err = cfg.dbVideoToSignedVideo(video)
-		if err != nil {
-			respondWithError(w, http.StatusInternalServerError, "error signing video URL", err)
-			return
-		}
-		videos[id] = video
-	}
+	// for id, video := range videos {
+	// 	// video, err = cfg.dbVideoToSignedVideo(video)
+	// 	// if err != nil {
+	// 	// 	respondWithError(w, http.StatusInternalServerError, "error signing video URL", err)
+	// 	// 	return
+	// 	// }
+	// 	videos[id] = video
+	// }
 
 	respondWithJSON(w, http.StatusOK, videos)
 }
